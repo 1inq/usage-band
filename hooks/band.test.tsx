@@ -86,3 +86,16 @@ test('status prints the numbers', async ($, on) => {
   expect(out.text).toContain('Cache     100% hit')
   expect(out.text).toMatch(/Git +main +\+12 -3/)
 })
+
+test('switching the model re-reads the context window from the API', async ($, on) => {
+  on('clock.now', () => ({ value: 1_000_000 }))
+  on('session.model', () => ({ value: 'claude-haiku-5-5' }))
+  on('session.usage', () => ({ value: { ...USAGE, context: { tokens: 180000, window: 200000, percent: 90 } } }))
+  on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: '' } }))
+  on('classic.PostModelSwitch', () => ({}))
+  await $.classic.PostModelSwitch({ from_model: 'a', to_model: 'claude-haiku-5-5' } as never)
+  const { isCompact: _c, ...mount } = band('desktop', false, 100)
+  const ui = await $.ui.mount(mount as never)
+  expect(await ui.find({ type: 'Text', text: /180k \/ 200k/ })).toBeDefined()
+  await ui.unmount()
+})

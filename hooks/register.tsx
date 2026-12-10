@@ -101,6 +101,9 @@ const sumNumstat = (out: string) => {
 
 const refreshInfo = async ($: EngineInterface) => {
   const model = await $.session.model()
+  // the window size belongs to the model: re-read it together with the model name
+  const u = await $.session.usage()
+  await update($, usage, () => pick(u))
   let branch: string | undefined
   let added = 0
   let removed = 0
@@ -145,7 +148,6 @@ export const register: Register = on => {
     if (typeof saved === 'boolean') await update($, isCliOn, () => saved)
     const hidden = await $.store.get('isHidden')
     if (typeof hidden === 'boolean') await update($, isHidden, () => hidden)
-    void $.session.usage().then(u => update($, usage, () => pick(u)))
     // redraw once a minute so countdowns move between turns
     timer?.cancel()
     void refreshInfo($)
@@ -196,6 +198,12 @@ export const register: Register = on => {
     if (arg !== '') return { text: `Unknown option "${arg}". Use /usage-band [status|hide|show|cli-on|cli-off].` }
     const compact = await update($, isCompact, v => !v)
     return { text: `Usage Band: ${compact ? 'compact' : 'expanded'} view. (/usage-band cli-on | cli-off switches the terminal band.)` }
+  })
+
+  // a model switch changes the context window before any new response measures it
+  on('classic.PostModelSwitch', async ($, e, next) => {
+    await refreshInfo($)
+    return next(e)
   })
 
   on('session.measure', async ($, e, next) => {
